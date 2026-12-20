@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "CharacterConfig": {
+      "title": "CharacterConfig",
+      "description": "Customization settings for Divyanshu inside DD Footwear World.",
+      "type": "object",
+      "properties": {
+        "skinColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{3,8}$",
+          "description": "Hex color for skin tone."
+        },
+        "hairStyle": {
+          "type": "string",
+          "enum": ["ponytail", "long", "bun"],
+          "maxLength": 16,
+          "description": "Selected hairstyle."
+        },
+        "hairColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{3,8}$",
+          "description": "Hex color for hair."
+        },
+        "outfitStyle": {
+          "type": "string",
+          "enum": ["kurti", "fusion", "street"],
+          "maxLength": 16,
+          "description": "Selected outfit silhouette."
+        },
+        "topColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{3,8}$",
+          "description": "Hex color for kurti or top."
+        },
+        "bottomColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{3,8}$",
+          "description": "Hex color for bottom or palazzo."
+        },
+        "dupattaColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{3,8}$",
+          "description": "Hex color for dupatta or sash."
+        },
+        "equippedShoeId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID of the currently worn DD Footwear item."
+        }
+      },
+      "required": [
+        "skinColor",
+        "hairStyle",
+        "hairColor",
+        "outfitStyle",
+        "topColor",
+        "bottomColor",
+        "dupattaColor",
+        "equippedShoeId"
+      ]
+    },
+    "PlayerSave": {
+      "title": "PlayerSave",
+      "description": "Cloud save state for a signed-in player (no PII stored).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "First/display name shown in cloud save badge."
+        },
+        "coins": {
+          "type": "number",
+          "description": "In-game rupee wallet balance (0 to 10000000)."
+        },
+        "ownedShoeIds": {
+          "type": "array",
+          "description": "Bounded list (1 to 20) of unlocked DD Footwear IDs."
+        },
+        "character": {
+          "type": "object",
+          "$ref": "#/entities/CharacterConfig",
+          "description": "Divyanshu customization profile."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on initial creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on save."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "coins",
+        "ownedShoeIds",
+        "character",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PhoneChatMessage": {
+      "title": "PhoneChatMessage",
+      "description": "In-game smartphone message saved in the player's private subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "contactId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "In-game contact identifier."
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["me", "them"],
+          "maxLength": 8,
+          "description": "Sender indicator."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280,
+          "description": "Message body."
+        },
+        "time": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "description": "Display clock string (HH:MM)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation."
+        }
+      },
+      "required": ["ownerId", "contactId", "sender", "text", "time", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerSave" },
+      "description": "Per-user cloud save document containing Divyanshu customization, coins, and owned footwear IDs."
+    },
+    "/players/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/PhoneChatMessage" },
+      "description": "Per-user subcollection of saved in-game smartphone messages."
+    }
+  }
+}

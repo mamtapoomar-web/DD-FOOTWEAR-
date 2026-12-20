@@ -1,0 +1,124 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() >= 4 && val.size() <= 16 && val.matches('^#[0-9a-fA-F]{3,8}$');
+    }
+
+    function isValidCharacterConfig(c) {
+      return c is map
+        && c.keys().hasAll(['skinColor', 'hairStyle', 'hairColor', 'outfitStyle', 'topColor', 'bottomColor', 'dupattaColor', 'equippedShoeId'])
+        && c.keys().hasOnly(['skinColor', 'hairStyle', 'hairColor', 'outfitStyle', 'topColor', 'bottomColor', 'dupattaColor', 'equippedShoeId'])
+        && isHexColor(c.skinColor)
+        && c.hairStyle is string && c.hairStyle in ['ponytail', 'long', 'bun']
+        && isHexColor(c.hairColor)
+        && c.outfitStyle is string && c.outfitStyle in ['kurti', 'fusion', 'street']
+        && isHexColor(c.topColor)
+        && isHexColor(c.bottomColor)
+        && isHexColor(c.dupattaColor)
+        && c.equippedShoeId is string && c.equippedShoeId.size() >= 2 && c.equippedShoeId.size() <= 48 && c.equippedShoeId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPlayerSave(data) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'coins', 'ownedShoeIds', 'character', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'coins', 'ownedShoeIds', 'character', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.coins is number && data.coins >= 0 && data.coins <= 10000000
+        && data.ownedShoeIds is list && data.ownedShoeIds.size() >= 1 && data.ownedShoeIds.size() <= 20 && data.ownedShoeIds[0] is string && data.ownedShoeIds[0].size() <= 48
+        && isValidCharacterConfig(data.character)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhoneChatMessage(data) {
+      return data.keys().hasAll(['ownerId', 'contactId', 'sender', 'text', 'time', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'contactId', 'sender', 'text', 'time', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.contactId is string && data.contactId.size() >= 1 && data.contactId.size() <= 32 && data.contactId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.sender is string && data.sender in ['me', 'them']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 280
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 10
+        && data.createdAt is timestamp;
+    }
+
+    // --- /players/{userId} ---
+    // Strict private per-user cloud save (no blanket list, no cross-user reads)
+    match /players/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidPlayerSave(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidPlayerSave(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'coins', 'ownedShoeIds', 'character', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- /players/{userId}/messages/{messageId} ---
+      // Master Gate: parent /players/{userId} must exist and be owned by caller
+      match /messages/{messageId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/players/$(userId)).data.ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && isValidPhoneChatMessage(incoming())
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/players/$(userId)).data.ownerId == request.auth.uid;
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(messageId)
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/players/$(userId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

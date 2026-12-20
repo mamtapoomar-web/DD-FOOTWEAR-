@@ -1,0 +1,6 @@
+{
+  "name": "DIVYANSHU – DD FOOTWEAR WORLD",
+  "description": "A 3D open-world mobile game set in a vibrant Indian city featuring Divyanshu, the DD Footwear Company showroom, luxury cars, an interactive smartphone, and dynamic weather.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
